@@ -1,2 +1,12 @@
 node_modules
 .env
+node_modules/
+.env
+.env.*
+!.env.example
+*.backup
+server-log.txt
+check-*.js
+check-*.sql
+check-*.zip
+diagnose-*.js
