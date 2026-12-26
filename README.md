@@ -1,169 +1,54 @@
-\# Tomato Live - Order Dispatch and Live Tracking Backend
+# 🍅 Tomato Live – Order Dispatch and Live Tracking Backend
 
+A backend system for food-order management, payment verification, intelligent rider dispatch, and delivery tracking.
 
+Built using Node.js, Express, PostgreSQL, Redis/Valkey, and BullMQ, the system manages the complete order lifecycle and assigns available delivery riders while considering their location and capacity.
 
-A Node.js backend for food order creation, payment confirmation, rider dispatch, and delivery tracking.
-
-
-
-\## Technology Stack
-
-\- Node.js and Express
-
-\- PostgreSQL
-
-\- Redis / Valkey
-
-\- BullMQ
-
-\- JWT authentication
-
-\- Zod validation
-
-
-
-\## Main Features
-
-1\. Customer order creation with idempotency support.
-
-2\. Payment webhook verification using HMAC-SHA256.
-
-3\. Restaurant order status management.
-
-4\. Nearby rider discovery using Redis geospatial search.
-
-5\. Background dispatch using BullMQ.
-
-6\. Rider offer creation, expiry, acceptance, and reassignment.
-
-7\. Rider capacity checks.
-
-8\. Rider location updates and customer tracking.
-
-9\. Customer ownership checks.
-
-10\. PostgreSQL schema initialization and migrations.
-
-
-
-\## Dispatch Configuration
-
-\- Rider search radius: 5 km.
-
-\- Rider heartbeat freshness: 60 seconds.
-
-\- Offer expiry: 120 seconds.
-
-\- Capacity checks include active pending offers.
-
-\- Database row locking protects order assignment.
-
-\- Dispatch retries when no eligible rider is available.
-
-
-
-\## Environment Variables
-
-Configure these variables in your local `.env` file:
-
-\- `DATABASE\_URL`
-
-\- `REDIS\_URL`
-
-\- `JWT\_SECRET`
-
-\- `WEBHOOK\_SECRET`
-
-\- `EVAL\_HOOKS`
-
-
-
-Never commit `.env` or real credentials.
-
-
-
-\## Installation
-
-
-
-Install dependencies:
-
-
-
-`npm install`
-
-
-
-Start the server:
-
-
-
-`npm start`
-
-
-
-\## Health Endpoints
-
-\- `GET /`
-
-\- `GET /health`
-
-
-
-\## Main API Endpoints
-
-\- `POST /api/orders`
-
-\- `GET /api/orders/:id/tracking`
-
-\- `POST /api/riders/:id/location`
-
-\- `GET /api/riders/:id/offers`
-
-\- `POST /api/payments/webhook`
-
-\- `POST /api/eval/actors` (evaluation use only)
-
-
-
-Additional restaurant, rider, and order-status routes are implemented in `server.js`.
-
-
-
-\## Test Scripts
-
-\- `scripts/test-order.ps1`
-
-\- `scripts/test-payment-webhook.js`
-
-
-
-Payment webhook test:
-
-
-
-`node --env-file=.env scripts/test-payment-webhook.js <orderId> <amount>`
-
-
-
-\## Tracking Notes
-
-Distance is calculated as straight-line distance. ETA is approximate and uses an assumed average speed of 25 km/h. It is not a road-navigation estimate.
-
-
-
-\## Limitations
-
-\- A 50,000-orders/day load test has not yet been completed.
-\- Evaluation endpoints should not be enabled publicly unless required.
+**Live API:** https://tomato-live-tuzx.onrender.com  
+**GitHub Repository:** https://github.com/Sravanthi-Pala/tomato-live
 
 ---
 
-# System Architecture
+## 1. Project Overview
 
-Tomato Live follows a backend architecture using Node.js, Express, PostgreSQL, Redis/Valkey, and BullMQ. It separates API request handling, persistent data storage, real-time rider location management, and background order dispatch.
+Tomato Live is a backend solution designed to manage food delivery operations.
 
-## Architecture Diagram
+The system supports customer order creation, payment confirmation, restaurant order processing, automated rider discovery, delivery assignment, and customer tracking.
+
+The dispatch mechanism uses Redis geospatial search and BullMQ background jobs to identify nearby eligible riders and manage delivery offers.
+
+### Key Objectives
+
+- Process customer orders reliably.
+- Verify payment webhook signatures.
+- Discover nearby available delivery riders.
+- Prevent riders from exceeding their delivery capacity.
+- Handle offer expiration and automatic reassignment.
+- Provide customers with authorized delivery tracking.
+
+---
+
+## 2. Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Node.js | Backend runtime |
+| Express.js | REST API framework |
+| PostgreSQL | Persistent database |
+| Redis / Valkey | Rider location and heartbeat storage |
+| BullMQ | Background dispatch job processing |
+| JWT | Authentication and authorization |
+| Zod | Request validation |
+| Git and GitHub | Version control |
+| Render | Application deployment |
+
+---
+
+## 3. System Architecture
+
+The application follows a backend-oriented architecture with separate responsibilities for API handling, persistent storage, geospatial operations, and background dispatch.
+
+### Architecture Diagram
 
 ```mermaid
 flowchart TD
@@ -180,108 +65,57 @@ flowchart TD
     QUEUE[BullMQ Dispatch Queue]
     WORKER[Background Dispatch Worker]
 
-    C -->|Create Order| API
+    C -->|Create Order / Track Order| API
     R -->|Update Order Status| API
-    D -->|Location and Offer Actions| API
+    D -->|Location / Offers / Delivery Status| API
     P -->|Payment Webhook| API
 
     API --> AUTH
     AUTH --> DB
-    AUTH --> REDIS
+    API --> REDIS
 
-    API -->|Enqueue Dispatch Job| QUEUE
+    API -->|Dispatch Job| QUEUE
     QUEUE --> WORKER
 
-    WORKER -->|Find Nearby Riders| REDIS
-    WORKER -->|Check Orders and Capacity| DB
-    WORKER -->|Create and Manage Offers| DB
+    WORKER -->|Nearby Rider Search| REDIS
+    WORKER -->|Order and Capacity Checks| DB
+    WORKER -->|Offer Management| DB
 
-    API -->|Tracking Request| DB
-    API -->|Rider Location and Heartbeat| REDIS
+    API -->|Tracking Data| DB
+    API -->|Rider Position| REDIS
     API -->|Tracking Response| C
 ```
 
-## Main Components
+### Main Components
 
 | Component | Responsibility |
 |---|---|
-| Customer API | Order creation and delivery tracking |
-| Restaurant API | Order acceptance and preparation status |
+| Customer API | Order creation and tracking |
+| Restaurant API | Order acceptance and preparation updates |
 | Rider API | Location updates, offers, and delivery status |
 | Express Server | API routing and request handling |
-| JWT Authentication | Role-based access protection |
-| PostgreSQL | Orders, users, riders, offers, and persistent records |
+| JWT Authentication | Role-based access control |
+| PostgreSQL | Orders, users, riders, and offers |
 | Redis / Valkey | Rider geolocation and heartbeat information |
-| BullMQ | Background dispatch job processing |
-| Dispatch Worker | Nearby rider discovery and offer management |
-| Payment Webhook | Payment event signature verification |
+| BullMQ | Asynchronous dispatch jobs |
+| Dispatch Worker | Rider discovery and offer management |
+| Payment Webhook | Payment signature verification |
 
-## Order Dispatch Workflow
+---
 
-```mermaid
-flowchart TD
-    A[Customer Creates Order]
-    B[Order Saved in PostgreSQL]
-    C[Payment Webhook Verified]
-    D[Restaurant Marks Order READY]
-    E[Dispatch Job Added to BullMQ]
-    F[Worker Searches Nearby Riders]
-    G{Eligible Rider Available?}
-    H[Check Rider Capacity]
-    I[Create Rider Offer]
-    J{Offer Accepted?}
-    K[Assign Rider to Order]
-    L[Retry Dispatch]
-    M[Update Delivery Status]
-    N[Release Rider Capacity]
+## 4. Main Features
 
-    A --> B --> C --> D --> E --> F --> G
-    G -->|Yes| H --> I --> J
-    G -->|No| L --> F
-    J -->|Yes| K --> M --> N
-    J -->|No or Expired| L
-```
-
-## Rider Tracking Workflow
-
-1. Rider sends location updates to the API.
-2. Rider coordinates are stored in Redis geospatial data.
-3. Heartbeat information is used to check location freshness.
-4. Customer requests tracking for their order.
-5. API verifies customer ownership or admin access.
-6. API retrieves the assigned rider's latest location.
-7. The response includes rider coordinates, straight-line distance, and approximate ETA when the location is fresh.
-
-## Important Configuration
-
-- Rider discovery radius: 5 km.
-- Rider heartbeat freshness: 60 seconds.
-- Rider offer expiry: 120 seconds.
-- Approximate ETA speed assumption: 25 km/h.
-- PostgreSQL row locking is used to protect order assignment.
-- Rider capacity checks account for active pending offers.
-
-## Reliability and Safety
-
-- Idempotency support for order creation.
-- HMAC-SHA256 verification for payment webhooks.
-- JWT authentication and role-based authorization.
-- Database transactions and row locking for assignment safety.
-- Rider capacity validation.
-- Customer ownership validation for tracking.
-- Background retry when no eligible rider is available.
-
-## Deployment Architecture
-
-- Source Code: GitHub
-- Runtime: Node.js
-- Hosting: Render
-- Database: Render PostgreSQL
-- Cache and Geospatial Storage: Render Valkey
-- Background Processing: BullMQ
-
-## Project Limitations
-
-- ETA is an approximate straight-line estimate, not a road-navigation estimate.
-- A 50,000-orders/day load test has not yet been completed.
-- Evaluation endpoints are intended for controlled evaluation use.
+| No. | Feature | Description |
+|---|---|---|
+| 1 | Order Creation | Customers can create orders with idempotency support. |
+| 2 | Payment Verification | HMAC-SHA256 signature verification for payment webhooks. |
+| 3 | Restaurant Management | Restaurants can update order processing status. |
+| 4 | Rider Discovery | Finds nearby riders using Redis geospatial search. |
+| 5 | Background Dispatch | Processes dispatch jobs using BullMQ. |
+| 6 | Rider Offers | Creates, expires, and manages delivery offers. |
+| 7 | Capacity Management | Prevents riders from exceeding their capacity. |
+| 8 | Rider Assignment | Protects order assignment using database row locking. |
+| 9 | Automatic Retry | Retries dispatch when no eligible rider is available. |
+| 10 | Live Tracking | Provides rider coordinates and approximate delivery ETA. |
+| 11 | Access Control | Restricts customer tracking to the order owner or an admin. |
+| 12 | Database Migrations
